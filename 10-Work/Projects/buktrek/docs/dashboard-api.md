@@ -7,7 +7,7 @@ project: buktrek
 status: active
 aliases: ["buktrek-dashboard-api", "dashboard-endpoints"]
 pinecone_indexed: false
-last_verified: 2026-06-22
+last_verified: 2026-11-09
 ---
 
 # dashboard-api
@@ -28,6 +28,7 @@ Customer, DowntimeLog) — не зачіпає tenant-БД.
 |---|---|---|---|
 | `GET /api/system/dashboard/kpi` | `getKpi` | `kpi.json` | KPI-плитки: fleet (in_transit/total/idle/problems) + finance (earned/expected) |
 | `GET /api/system/dashboard/directions` | `getDirections` | `directions.json` | Топ напрямків (from→to×carrier) з revenue, статусами, has_problem |
+| `GET /api/system/dashboard/borders` | `getBorders` | — | Перетин кордонів за місяць: заявки + унікальні тягачі по `point_id` (2026-11-09) |
 | `GET /api/system/dashboard/drivers` | `getDrivers` | `drivers.json` | Per-driver: status, trips, mileage, work_days, problems, idle_days |
 | `GET /api/system/dashboard/finance` | `getFinance` | `finance.json` | Revenue summary + per-client freight breakdown |
 | `GET /api/system/dashboard/fleet` | `getFleet` | `fleet.json` | Per-vehicle Gantt-timeline сегментів за period |
@@ -110,6 +111,31 @@ Customer, DowntimeLog) — не зачіпає tenant-БД.
     chartMonth/chartYear — ті можуть бути null). `carrier_legal_name` alias у
     `getDirections` (бо `Application::getCarrierNameAttribute` перехоплює `carrier_name`).
 
+11. **Borders — віджет «Перетин кордонів» (2026-11-09).** Кордон заявки = `applications.point_id`
+    → таблиця `points` (Ягодин–Дорогуськ тощо). **НЕ** `border_crossing_points` (це довідник
+    міст/локацій, попри назву) і **НЕ** рядок `applications.border_crossing_point` (legacy, майже порожній).
+    `getBorders`: strict period по `loading_date` (дати фактичного перетину в БД немає), `active=1`,
+    без archive/cancelled; group by point_id → `applications` (count) + `vehicles`
+    (`COUNT(DISTINCT transport_id)`). Заявки без кордону — рядок `point_id=0` в кінці, щоб сума
+    = `totals.applications`. `totals.vehicles` рахується окремим distinct-запитом (не сума карток).
+    Фільтри `carrier_id` (default-carrier конвенція) + `customer_id` — **теж з дефолтом**: `customers.default`
+    (міграція 2026-11-09, toggle у довіднику замовників, один default через `Customer::booted`), null → default,
+    0 → всі; дефолт замовника діє **лише в цьому віджеті**. Обидва id кастуються в int (з query приходять рядками).
+    Payload містить `carriers` і `customers`.
+    Alias `border_name`, бо `Application::getPointNameAttribute` перехоплює `point_name` (повертає масив).
+    Drill-down: `getTickets` приймає `point_id` (0 → `whereNull`), виключає cancelled.
+    Фронт: `timeline/BordersStats.vue` — самодостатній (сам вантажить), у `TimelineView` після «Напрямків»;
+    місяць — `vue-datepicker-next` `type="month"` (`value-type="YYYY-MM"`), як у GanttView.
+
+12. **Timeline: спільна панель фільтрів (2026-11-09).** `timeline/TimelineFilters.vue` (місяць-календар,
+    перевізник, замовник) керує всіма віджетами табу; стан у `Dashboard.vue` (`timelineFilters`, `reloadTimeline`).
+    Дефолти — `carriers.default` + `customers.default` **для всього табу** (Буковина Трек / КОКА-КОЛА), 0 = всі.
+    `getFilters` віддає `carriers`, `defaultCarrierId`, `defaultCustomerId` — **`DashboardController::filters`
+    whitelist-ить ключі**, нові поля треба додавати і там. `monthly-chart` приймає `carrier_id/customer_id`
+    (`MonthlyChartRequest` тепер від `DashboardRequest`). Клік по стовпцю графіка = зміна місяця в панелі.
+    Групування: статуси заявок/водіїв — одна картка з перемикачем; donut прибрано (дубль drivers-timeline);
+    Напрямки/Кордони/Coca-Cola — картка «Аналітика рейсів» з вкладками (`embedded` prop).
+
 ## Callsite-и
 
 | Файл | Метод/Лінія | Призначення |
@@ -120,6 +146,7 @@ Customer, DowntimeLog) — не зачіпає tenant-БД.
 | `app/Services/Dashboard/DashboardService.php` | `getDrivers` L~1010 | Drivers report |
 | `app/Services/Dashboard/DashboardService.php` | `getFinance` L~1185 | Finance |
 | `app/Services/Dashboard/DashboardService.php` | `getFleet` L~1293 | Fleet timeline |
+| `app/Services/Dashboard/DashboardService.php` | `getBorders` (після `getDirections`) | Borders |
 | `app/Services/Dashboard/DashboardService.php` | `resolveKpiPeriod` | Shared period parser |
 | `app/Services/Dashboard/DashboardService.php` | `buildCarriersFilter` | Shared carriers[] |
 | `app/Services/Dashboard/DashboardService.php` | `resolveVehicleStatus` | Fleet status+днів |
@@ -159,3 +186,4 @@ Customer, DowntimeLog) — не зачіпає tenant-БД.
 - Tier-2 pointer: `~/.claude/projects/-Users-serhiin-Data-Source-buktrek/memory/architecture_dashboard.md`
 - Спека-приклади: `data/{kpi,directions,drivers,finance,fleet}.json`
 - Сесія: [[2026-05-12-dashboard-5-new-endpoints]]
+- Сесія: [[2026-11-09-dashboard-borders-widget]]
