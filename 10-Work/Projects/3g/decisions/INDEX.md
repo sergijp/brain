@@ -19,6 +19,7 @@ pinecone_indexed: false
 |------|------|------|
 | 2026-05-14 | [[2026-05-14-route-access-global-scope]] | Global scope на Trip для route access control |
 | 2026-08-24 | [[2026-08-24-app-api-adapter-guards]] | Захист і сумісність мобільного API — у адаптерах, не в коді сайту |
+| 2026-12-16 | [[2026-12-16-baggage-separate-entity]] | Багаж — окрема сутність `baggage`, а не рядок `tickets`; Order як кошик |
 
 ## Як заводити ADR
 

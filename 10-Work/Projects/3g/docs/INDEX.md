@@ -23,6 +23,8 @@ pinecone_indexed: false
 - [[echeck-fiscal]] — Система фіскальних чеків: `ECHECK_DRY_RUN`, SMS-шаблон, 17 тестів.
 - [[bus-photo]] — Окреме фото Bus для повідомлень: `StoreImageHelper`, `boot::deleting` хук.
 - [[infobus-sync]] — Синхронізація трансферних квитків (часткові фікси у `CreateTicketJob`).
+- [[trip-info]] — Модалка «Інформація про рейс» (11 вкладок, `TripInfoService`) + колонка «Макс/Мін пасажирів» у списку рейсів; батч-запит `getPassengersLoadForTrips`, права `trips-info` / `trips-passengers-load`.
+- [[baggage-tz]] — ТЗ модуля «Багаж» (draft 2026-12-16): окрема таблиця `baggage`, місткість по ділянках, замовлення-кошик, посилка без місця, докупівля в кабінеті, e-check окремою позицією, звіти, зовнішні API.
 - [[desktop-tauri]] — Research-only: десктоп-обгортка адмінки на Tauri (варіант A, Phase 1-4).
 
 ## Граф залежностей
